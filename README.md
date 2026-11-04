@@ -242,6 +242,31 @@ Initial accounts are pre-seeded in the database on application startup:
 | **Student** | `student` or `student@school.com` | `student123` | Personal profile, class schedule, homework, and exam results |
 | **Parent** | `parent` or `parent@school.com` | `parent123` | Child academic progress, attendance tracking, and fee payment |
 
+### Account Registration and Optional Email Verification
+
+The backend accepts public student, teacher, and parent registration at `POST /api/auth/register`:
+
+```json
+{
+  "username": "newstudent",
+  "email": "student@example.com",
+  "password": "choose-a-password",
+  "role": "STUDENT"
+}
+```
+
+Role must be `STUDENT`, `TEACHER`, or `PARENT`; public registration cannot create administrator accounts. After registration, sign in with the new account and the frontend opens the dashboard associated with its role. Usernames must be 3-50 letters, numbers, dots, underscores, or hyphens; passwords must be 8-72 characters. Usernames and email addresses are stored lowercase, and duplicate values return `409 Conflict`. Email verification is disabled by default, so accounts are active immediately and users can sign in without email or SMTP setup.
+
+To turn verification back on, set `EMAIL_VERIFICATION_ENABLED=true` and configure SMTP before starting the backend. In that mode, registration sends a single-use verification link that expires after 24 hours, and sign-in is blocked until the user verifies. The frontend completes verification with `POST /api/auth/verify-email`; resend requests use `POST /api/auth/resend-verification` with an email address and have a one-minute cooldown.
+
+For local development, start a local SMTP test server such as [Mailpit](https://github.com/axllent/mailpit):
+
+```bash
+docker run --rm -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+The backend defaults to Mailpit on `localhost:1025`; view captured messages at `http://localhost:8025`. For a real SMTP provider, set these environment variables before starting the backend: `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_SMTP_STARTTLS`, and `MAIL_FROM`. Set `FRONTEND_BASE_URL` to the frontend origin when deploying (for example, `https://school.example.com`, without a path). Do not commit provider credentials.
+
 ---
 
 ## 🗄️ Database Entity Overview

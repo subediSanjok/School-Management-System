@@ -5,6 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "users")
 public class UserEntity {
@@ -23,6 +25,13 @@ public class UserEntity {
     private String role; // ADMIN, TEACHER, STUDENT, PARENT
 
     private String status; // Active/Inactive
+
+    @Column(unique = true, length = 64)
+    private String emailVerificationTokenHash;
+
+    private Instant emailVerificationExpiresAt;
+
+    private Instant verificationEmailSentAt;
 
     public UserEntity() {}
 
@@ -52,4 +61,19 @@ public class UserEntity {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public String getEmailVerificationTokenHash() { return emailVerificationTokenHash; }
+    public void setEmailVerificationTokenHash(String emailVerificationTokenHash) {
+        this.emailVerificationTokenHash = emailVerificationTokenHash;
+    }
+
+    public Instant getEmailVerificationExpiresAt() { return emailVerificationExpiresAt; }
+    public void setEmailVerificationExpiresAt(Instant emailVerificationExpiresAt) {
+        this.emailVerificationExpiresAt = emailVerificationExpiresAt;
+    }
+
+    public Instant getVerificationEmailSentAt() { return verificationEmailSentAt; }
+    public void setVerificationEmailSentAt(Instant verificationEmailSentAt) {
+        this.verificationEmailSentAt = verificationEmailSentAt;
+    }
 }

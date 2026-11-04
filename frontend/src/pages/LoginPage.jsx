@@ -1,18 +1,28 @@
 import React, { useContext, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AuthContext } from '../context/AuthContext'
 import '../styles/auth.css'
 
 export function LoginPage() {
   const { login } = useContext(AuthContext)
+  const [searchParams] = useSearchParams()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
+  const [notice, setNotice] = useState(
+    searchParams.get('verified') === '1'
+      ? 'Email verified. You can now sign in.'
+      : searchParams.get('registered') === '1'
+        ? 'Account created successfully. Sign in to continue.'
+        : null,
+  )
 
   useEffect(() => { document.body.classList.add('auth-bg'); return () => document.body.classList.remove('auth-bg') }, [])
 
   const submit = async (e) => {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     try {
       const res = await fetch((import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081') + '/api/auth/login', {
         method: 'POST',
@@ -44,7 +54,15 @@ export function LoginPage() {
             <div className="form-field">
               <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
+            {notice && <div style={{ color: '#166534', marginBottom: 8 }}>{notice}</div>}
             {error && <div style={{ color: 'red', marginBottom: 8 }}>{error}</div>}
+            {error?.toLowerCase().includes('verify your email') && (
+              <div style={{ marginBottom: 8 }}>
+                <Link to="/menu/pages/authentication/email-verification" className="link">
+                  Resend verification email
+                </Link>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <label className="small"><input type="checkbox" /> Remember me</label>
               <a href="/menu/pages/authentication/forgot-password" className="link small">Forgot?</a>
