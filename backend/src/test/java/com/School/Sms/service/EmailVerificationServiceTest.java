@@ -51,6 +51,7 @@ class EmailVerificationServiceTest {
     }
 
     @Test
+    @SuppressWarnings("null")
     void verificationLinkActivatesAccountAndConsumesToken() throws Exception {
         UserEntity user = new UserEntity(
                 "user-1", "student", "student@example.com", "hashed-password",

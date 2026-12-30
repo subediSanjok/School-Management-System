@@ -40,6 +40,8 @@ public class TeacherService {
     }
 
     public void delete(String id) {
-        teacherRepository.deleteById(id);
+        if (id != null) {
+            teacherRepository.deleteById(id);
+        }
     }
 }

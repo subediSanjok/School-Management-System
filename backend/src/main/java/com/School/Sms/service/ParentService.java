@@ -40,6 +40,8 @@ public class ParentService {
     }
 
     public void delete(String id) {
-        parentRepository.deleteById(id);
+        if (id != null) {
+            parentRepository.deleteById(id);
+        }
     }
 }

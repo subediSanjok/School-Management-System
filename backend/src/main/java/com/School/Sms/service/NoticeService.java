@@ -37,6 +37,8 @@ public class NoticeService {
     }
 
     public void delete(String title) {
-        noticeRepository.deleteById(title);
+        if (title != null) {
+            noticeRepository.deleteById(title);
+        }
     }
 }

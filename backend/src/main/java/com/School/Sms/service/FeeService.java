@@ -37,6 +37,8 @@ public class FeeService {
     }
 
     public void delete(String feeType) {
-        feeRepository.deleteById(feeType);
+        if (feeType != null) {
+            feeRepository.deleteById(feeType);
+        }
     }
 }

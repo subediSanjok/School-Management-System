@@ -37,6 +37,8 @@ public class ExamService {
     }
 
     public void delete(String examName) {
-        examRepository.deleteById(examName);
+        if (examName != null) {
+            examRepository.deleteById(examName);
+        }
     }
 }

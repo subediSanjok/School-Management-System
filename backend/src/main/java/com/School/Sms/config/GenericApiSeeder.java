@@ -6,6 +6,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
@@ -15,7 +16,7 @@ public class GenericApiSeeder {
     CommandLineRunner seedGenericApiData(GenericApiRepository genericApiRepository) {
         return args -> {
             if (genericApiRepository.count() == 0) {
-                genericApiRepository.saveAll(List.of(
+                genericApiRepository.saveAll(new ArrayList<>(List.of(
                         new GenericApiEntity("chat", "CH-101",
                                 "{\"id\":\"CH-101\",\"title\":\"General Chat\",\"members\":12,\"lastMessage\":\"Welcome to the school chat!\",\"status\":\"Active\"}"),
                         new GenericApiEntity("calendar", "EV-101",
@@ -33,7 +34,7 @@ public class GenericApiSeeder {
                         new GenericApiEntity("noticeboard", "NB-101",
                                 "{\"id\":\"NB-101\",\"title\":\"Winter Break Schedule\",\"date\":\"2026-12-01\",\"author\":\"Admin\",\"status\":\"Published\"}"),
                         new GenericApiEntity("dashboard", "DB-101",
-                                "{\"id\":\"DB-101\",\"title\":\"Teacher Dashboard\",\"status\":\"Active\"}")));
+                                "{\"id\":\"DB-101\",\"title\":\"Teacher Dashboard\",\"status\":\"Active\"}"))));
             }
         };
     }

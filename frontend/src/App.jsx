@@ -1,6 +1,7 @@
 import { Route, Routes, Navigate } from 'react-router-dom'
-import { useContext } from 'react'
-import { AuthContext } from './context/AuthContext'
+import { useAuth } from './context/AuthContext'
+import { ProtectedRoute } from './components/ProtectedRoute'
+import { getAllowedRolesForPath, getDefaultRouteForRole, ROLES } from './utils/rbac'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AttendancePage } from './pages/AttendancePage'
 import { AllClassesPage } from './pages/AllClassesPage'
@@ -323,64 +324,87 @@ function ChartModulePage({ title }) {
   )
 }
 
+const PUBLIC_PATHS = new Set([
+  '/menu/pages/authentication/login',
+  '/menu/pages/authentication/register',
+  '/menu/pages/authentication/forgot-password',
+  '/menu/pages/authentication/reset-password',
+  '/menu/pages/authentication/email-verification',
+  '/menu/pages/error-pages/401-error',
+  '/menu/pages/error-pages/403-error',
+  '/menu/pages/error-pages/404-error',
+])
+
+function wrapRoute(path, element) {
+  if (PUBLIC_PATHS.has(path)) {
+    return element
+  }
+  return (
+    <ProtectedRoute allowedRoles={getAllowedRolesForPath(path)}>
+      {element}
+    </ProtectedRoute>
+  )
+}
+
+function HomeRoute() {
+  const { user } = useAuth()
+  if (!user) {
+    return <Navigate to="/menu/pages/authentication/login" replace />
+  }
+  if (user.role === ROLES.ADMIN) {
+    return <AdminDashboardPage />
+  }
+  return <Navigate to={getDefaultRouteForRole(user.role)} replace />
+}
+
 export default function App() {
+  const mappedPaths = new Set([
+    ...Object.keys(menuRoutePageMap),
+    ...Object.keys(extraMenuMap),
+  ])
+
   return (
     <Routes>
-        <Route
-          path="/"
-          element={
-            (() => {
-              const { user } = useContext(AuthContext)
-              return user ? <AdminDashboardPage /> : <Navigate to="/menu/pages/authentication/login" />
-            })()
-          }
-        />
-        <Route path="/dashboards/student" element={<StudentDashboardPage />} />
-        <Route path="/dashboards/student/:studentId" element={<StudentDashboardPage />} />
-        <Route path="/dashboards/teacher" element={<TeacherDashboardPage />} />
-        <Route path="/dashboards/teacher/:teacherId" element={<TeacherDashboardPage />} />
-        <Route path="/dashboards/parent" element={<ParentDashboardPage />} />
-        <Route path="/dashboards/parent/:parentId" element={<ParentDashboardPage />} />
-        <Route path="/dashboard/charts/apex" element={<ChartModulePage title="Apex Charts" />} />
-        <Route path="/dashboard/charts/chartjs" element={<ChartModulePage title="ChartJS" />} />
-        <Route path="/menu" element={<MenuSectionPage title="Menu" sectionPath={['Menu']} />} />
-        <Route path="/students" element={<StudentsPage />} />
-        <Route path="/teachers" element={<TeachersPage />} />
-        <Route path="/parents" element={<ParentsPage />} />
-        <Route path="/attendance" element={<AttendancePage />} />
-        <Route path="/exams" element={<ExamsPage />} />
-        <Route path="/fees" element={<FeesPage />} />
-        <Route path="/notices" element={<NoticesPage />} />
-        <Route path="/subjects" element={<SubjectsPage />} />
-        <Route path="/classes" element={<ClassesPage />} />
-        <Route path="/sections" element={<SectionsPage />} />
-        <Route path="/routine" element={<RoutinePage />} />
-        <Route path="/syllabus" element={<SyllabusPage />} />
-        <Route path="/homework" element={<HomeworkPage />} />
-        <Route path="/assignments" element={<AssignmentsPage />} />
-        <Route path="/resource/:resource" element={<ResourcePage />} />
-        <Route path="/menu/people/students/student" element={<StudentsPage />} />
-        <Route path="/menu/people/students/student-promotion" element={<StudentPromotionPage />} />
-        <Route path="/menu/people/parents/parent" element={<ParentsPage />} />
-        <Route path="/menu/people/parents/guardian" element={<GuardianPage />} />
-        <Route path="/menu/people/teachers/teacher" element={<TeachersPage />} />
-        <Route path="/menu/people/teachers/all-teachers" element={<AllTeachersPage />} />
-        <Route path="/menu/people/teachers/routine" element={<RoutinePage />} />
-        {Object.entries(menuRoutePageMap).map(([path, PageComponent]) => (
-          <Route key={path} path={path} element={<PageComponent />} />
+      <Route path="/" element={<HomeRoute />} />
+      <Route path="/dashboards/student" element={wrapRoute('/dashboards/student', <StudentDashboardPage />)} />
+      <Route path="/dashboards/student/:studentId" element={wrapRoute('/dashboards/student', <StudentDashboardPage />)} />
+      <Route path="/dashboards/teacher" element={wrapRoute('/dashboards/teacher', <TeacherDashboardPage />)} />
+      <Route path="/dashboards/teacher/:teacherId" element={wrapRoute('/dashboards/teacher', <TeacherDashboardPage />)} />
+      <Route path="/dashboards/parent" element={wrapRoute('/dashboards/parent', <ParentDashboardPage />)} />
+      <Route path="/dashboards/parent/:parentId" element={wrapRoute('/dashboards/parent', <ParentDashboardPage />)} />
+      <Route path="/dashboard/charts/apex" element={wrapRoute('/dashboard/charts/apex', <ChartModulePage title="Apex Charts" />)} />
+      <Route path="/dashboard/charts/chartjs" element={wrapRoute('/dashboard/charts/chartjs', <ChartModulePage title="ChartJS" />)} />
+      <Route path="/menu" element={wrapRoute('/menu', <MenuSectionPage title="Menu" sectionPath={['Menu']} />)} />
+      <Route path="/students" element={wrapRoute('/students', <StudentsPage />)} />
+      <Route path="/teachers" element={wrapRoute('/teachers', <TeachersPage />)} />
+      <Route path="/parents" element={wrapRoute('/parents', <ParentsPage />)} />
+      <Route path="/attendance" element={wrapRoute('/attendance', <AttendancePage />)} />
+      <Route path="/exams" element={wrapRoute('/exams', <ExamsPage />)} />
+      <Route path="/fees" element={wrapRoute('/fees', <FeesPage />)} />
+      <Route path="/notices" element={wrapRoute('/notices', <NoticesPage />)} />
+      <Route path="/subjects" element={wrapRoute('/subjects', <SubjectsPage />)} />
+      <Route path="/classes" element={wrapRoute('/classes', <ClassesPage />)} />
+      <Route path="/sections" element={wrapRoute('/sections', <SectionsPage />)} />
+      <Route path="/routine" element={wrapRoute('/routine', <RoutinePage />)} />
+      <Route path="/syllabus" element={wrapRoute('/syllabus', <SyllabusPage />)} />
+      <Route path="/homework" element={wrapRoute('/homework', <HomeworkPage />)} />
+      <Route path="/assignments" element={wrapRoute('/assignments', <AssignmentsPage />)} />
+      <Route path="/resource/:resource" element={wrapRoute('/resource', <ResourcePage />)} />
+      {Object.entries(menuRoutePageMap).map(([path, PageComponent]) => (
+        <Route key={path} path={path} element={wrapRoute(path, <PageComponent />)} />
+      ))}
+      {Object.entries(extraMenuMap).map(([path, PageComponent]) => (
+        <Route key={path} path={path} element={wrapRoute(path, <PageComponent />)} />
+      ))}
+      {menuRoutes
+        .filter((route) => !mappedPaths.has(route.path))
+        .map((route) => (
+          <Route
+            key={route.path}
+            path={route.path}
+            element={wrapRoute(route.path, <MenuSectionPage title={route.title} sectionPath={route.sectionPath} />)}
+          />
         ))}
-        {Object.entries(extraMenuMap).map(([path, PageComponent]) => (
-          <Route key={path} path={path} element={<PageComponent />} />
-        ))}
-        {menuRoutes
-          .filter((route) => !Object.keys(menuRoutePageMap).includes(route.path))
-          .map((route) => (
-            <Route
-              key={route.path}
-              path={route.path}
-              element={<MenuSectionPage title={route.title} sectionPath={route.sectionPath} />}
-            />
-          ))}
-      </Routes>
+    </Routes>
   )
 }

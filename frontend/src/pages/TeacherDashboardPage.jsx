@@ -5,9 +5,13 @@ import { Shell } from '../components/Shell'
 import { StatusPill } from '../components/StatusPill'
 import { Table } from '../components/Table'
 import { DashboardNav } from '../components/DashboardNav'
+import { useAuth } from '../context/AuthContext'
 import { apiViews } from '../data/smsData'
+import { ROLES } from '../utils/rbac'
 
 export function TeacherDashboardPage() {
+  const { user } = useAuth()
+  const adminToolbar = user?.role === ROLES.ADMIN ? <Link className="primary-btn" to="/">Back to Admin</Link> : null
   const { teacherId } = useParams()
   const navigate = useNavigate()
   const [teacher, setTeacher] = useState(null)
@@ -125,7 +129,7 @@ export function TeacherDashboardPage() {
       <Shell
         title="Teacher Dashboard"
         subtitle="Select a teacher to view their dashboard."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <section className="role-hero panel teacher-banner">
@@ -163,7 +167,7 @@ export function TeacherDashboardPage() {
       <Shell
         title="Teacher Dashboard"
         subtitle="Loading teacher information..."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <p>Loading...</p>
@@ -176,7 +180,7 @@ export function TeacherDashboardPage() {
       <Shell
         title="Teacher Dashboard"
         subtitle="Teacher not found."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <section className="panel notice-empty">
@@ -193,7 +197,7 @@ export function TeacherDashboardPage() {
     <Shell
       title="Teacher Dashboard"
       subtitle="Teacher workspace for classes, attendance, and lesson tracking."
-      toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+      toolbar={adminToolbar}
     >
       <DashboardNav />
       <section className="role-hero panel teacher-banner">

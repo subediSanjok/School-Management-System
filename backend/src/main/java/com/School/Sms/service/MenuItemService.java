@@ -41,6 +41,8 @@ public class MenuItemService {
     }
 
     public void delete(Long id) {
-        menuItemRepository.deleteById(id);
+        if (id != null) {
+            menuItemRepository.deleteById(id);
+        }
     }
 }

@@ -1,5 +1,8 @@
+import { useMemo } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { sidebarMenu } from '../data/smsData'
+import { filterSidebarMenu } from '../utils/rbac'
 
 function isMenuItemActive(item, pathname) {
   const matchesPath = item.to && (pathname === item.to || pathname.startsWith(`${item.to}/`))
@@ -42,6 +45,8 @@ function MenuEntry({ item, pathname, depth = 0 }) {
 
 export function Shell({ title, subtitle, toolbar, children }) {
   const location = useLocation()
+  const { user, logout } = useAuth()
+  const visibleMenu = useMemo(() => filterSidebarMenu(sidebarMenu, user?.role), [user?.role])
 
   const groupIsActive = (group) => group.items.some((item) => isMenuItemActive(item, location.pathname))
 
@@ -57,7 +62,7 @@ export function Shell({ title, subtitle, toolbar, children }) {
         </div>
 
         <nav className="menu">
-          {sidebarMenu.map((group) => (
+          {visibleMenu.map((group) => (
             <details key={group.title} className="menu-group" open={groupIsActive(group) || group.title === 'Dashboard'}>
               <summary>{group.title}</summary>
               <div className="menu-group-items">
@@ -69,11 +74,15 @@ export function Shell({ title, subtitle, toolbar, children }) {
           ))}
         </nav>
 
-        {/* <div className="sidebar-card">
-          <p>Database</p>
-          <strong>PostgreSQL + pgAdmin 4</strong>
-          <span>The backend talks to PostgreSQL directly. pgAdmin is for management only.</span>
-        </div> */}
+        {user ? (
+          <div className="sidebar-card">
+            <p>{user.role}</p>
+            <strong>{user.username}</strong>
+            <button type="button" className="ghost-btn compact-btn" style={{ width: '100%', marginTop: 8 }} onClick={logout}>
+              Sign Out
+            </button>
+          </div>
+        ) : null}
       </aside>
 
       <main className="workspace">

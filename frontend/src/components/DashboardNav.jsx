@@ -1,8 +1,15 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { ROLES } from '../utils/rbac'
 import './DashboardNav.css'
 
 export function DashboardNav() {
   const location = useLocation()
+  const { user } = useAuth()
+
+  if (user?.role !== ROLES.ADMIN) {
+    return null
+  }
 
   const dashboards = [
     { path: '/dashboards/parent', label: 'Parent', icon: '👨‍👩‍👧' },

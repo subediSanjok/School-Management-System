@@ -6,9 +6,13 @@ import { StatCard } from '../components/StatCard'
 import { StatusPill } from '../components/StatusPill'
 import { Table } from '../components/Table'
 import { DashboardNav } from '../components/DashboardNav'
+import { useAuth } from '../context/AuthContext'
 import { apiViews, studentSchedule } from '../data/smsData'
+import { ROLES } from '../utils/rbac'
 
 export function StudentDashboardPage() {
+  const { user } = useAuth()
+  const adminToolbar = user?.role === ROLES.ADMIN ? <Link className="primary-btn" to="/">Back to Admin</Link> : null
   const { studentId } = useParams()
   const navigate = useNavigate()
   const [student, setStudent] = useState(null)
@@ -119,7 +123,7 @@ export function StudentDashboardPage() {
       <Shell
         title="Student Dashboard"
         subtitle="Select a student to view their dashboard."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <section className="role-hero panel student-banner">
@@ -157,7 +161,7 @@ export function StudentDashboardPage() {
       <Shell
         title="Student Dashboard"
         subtitle="Loading student information..."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <p>Loading...</p>
@@ -170,7 +174,7 @@ export function StudentDashboardPage() {
       <Shell
         title="Student Dashboard"
         subtitle="Student not found."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <section className="panel notice-empty">
@@ -187,7 +191,7 @@ export function StudentDashboardPage() {
     <Shell
       title="Student Dashboard"
       // subtitle="Student-focused view with attendance, schedule, and academic progress."
-      toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+      toolbar={adminToolbar}
     >
       <DashboardNav />
       <section className="role-hero panel student-banner">

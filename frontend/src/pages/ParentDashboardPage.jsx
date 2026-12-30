@@ -5,9 +5,13 @@ import { Shell } from '../components/Shell'
 import { StatusPill } from '../components/StatusPill'
 import { Table } from '../components/Table'
 import { DashboardNav } from '../components/DashboardNav'
+import { useAuth } from '../context/AuthContext'
 import { apiViews } from '../data/smsData'
+import { ROLES } from '../utils/rbac'
 
 export function ParentDashboardPage() {
+  const { user } = useAuth()
+  const adminToolbar = user?.role === ROLES.ADMIN ? <Link className="primary-btn" to="/">Back to Admin</Link> : null
   const { parentId } = useParams()
   const navigate = useNavigate()
   const [parent, setParent] = useState(null)
@@ -115,7 +119,7 @@ export function ParentDashboardPage() {
       <Shell
         title="Parent Dashboard"
         subtitle="Select a parent to view their dashboard."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <section className="role-hero panel parent-banner">
@@ -153,7 +157,7 @@ export function ParentDashboardPage() {
       <Shell
         title="Parent Dashboard"
         subtitle="Loading parent information..."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <p>Loading...</p>
@@ -166,7 +170,7 @@ export function ParentDashboardPage() {
       <Shell
         title="Parent Dashboard"
         subtitle="Parent not found."
-        toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+        toolbar={adminToolbar}
       >
         <DashboardNav />
         <section className="panel notice-empty">
@@ -183,7 +187,7 @@ export function ParentDashboardPage() {
     <Shell
       title="Parent Dashboard"
       // subtitle="Parent view for parent and child details."
-      toolbar={<Link className="primary-btn" to="/">Back to Admin</Link>}
+      toolbar={adminToolbar}
     >
       <DashboardNav />
 

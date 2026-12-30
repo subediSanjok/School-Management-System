@@ -37,6 +37,8 @@ public class AttendanceService {
     }
 
     public void delete(String className) {
-        attendanceRepository.deleteById(className);
+        if (className != null) {
+            attendanceRepository.deleteById(className);
+        }
     }
 }

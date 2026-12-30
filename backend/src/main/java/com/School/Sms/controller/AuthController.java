@@ -15,7 +15,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.MailException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -56,9 +58,14 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+        if (request == null
+                || request.username() == null || request.username().isBlank()
+                || request.password() == null || request.password().isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid credentials"));
+        }
         try {
-            Optional<UserEntity> userOpt = userRepository.findByUsernameIgnoreCase(request.username());
-            if (userOpt.isEmpty()) userOpt = userRepository.findByEmailIgnoreCase(request.username());
+            Optional<UserEntity> userOpt = userRepository.findByUsernameIgnoreCase(request.username().trim());
+            if (userOpt.isEmpty()) userOpt = userRepository.findByEmailIgnoreCase(request.username().trim());
             if (userOpt.isEmpty()) {
                 return ResponseEntity.status(401).body(Map.of("error", "Invalid credentials"));
             }
@@ -78,9 +85,36 @@ public class AuthController {
             String token = jwtUtil.generateToken(user.getUsername(), user.getRole());
             return ResponseEntity.ok(new LoginResponse(token, user.getUsername(), user.getRole()));
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body(Map.of("error", e.getClass().getName() + ": " + e.getMessage()));
+            logger.error("Unexpected error during login", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Unable to sign in right now"));
         }
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<?> me(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Authentication required"));
+        }
+        Optional<UserEntity> userOpt = userRepository.findByUsernameIgnoreCase(authentication.getName());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Authentication required"));
+        }
+        UserEntity user = userOpt.get();
+        boolean pendingVerification = EmailVerificationService.PENDING_VERIFICATION.equals(user.getStatus());
+        if ((pendingVerification && emailVerificationEnabled)
+                || (!"Active".equals(user.getStatus()) && !(pendingVerification && !emailVerificationEnabled))) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Authentication required"));
+        }
+        return ResponseEntity.ok(Map.of(
+                "username", user.getUsername(),
+                "email", user.getEmail(),
+                "role", user.getRole(),
+                "status", user.getStatus()
+        ));
     }
 
     @PostMapping("/register")

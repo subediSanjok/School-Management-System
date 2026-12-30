@@ -17,7 +17,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,6 +54,7 @@ class AuthControllerTest {
     }
 
     @Test
+    @SuppressWarnings("null")
     void registrationCreatesActiveAccountWithoutSendingEmail() {
         when(userRepository.existsByUsernameIgnoreCase("newstudent")).thenReturn(false);
         when(userRepository.existsByEmailIgnoreCase("student@example.com")).thenReturn(false);
@@ -82,7 +89,11 @@ class AuthControllerTest {
         ResponseEntity<?> response = controller.login(new LoginRequest("student", "password123"));
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals("token", ((LoginResponse) response.getBody()).token());
+        LoginResponse body = (LoginResponse) response.getBody();
+        if (body == null) {
+            throw new AssertionError("Expected LoginResponse body");
+        }
+        assertEquals("token", body.token());
         verify(jwtUtil).generateToken("student", "STUDENT");
     }
 
@@ -99,5 +110,37 @@ class AuthControllerTest {
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
         verify(jwtUtil, never()).generateToken(any(), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void meReturnsAuthenticatedActiveUserDetails() {
+        UserEntity user = new UserEntity(
+                "user-3", "admin", "admin@school.com", "encoded-password",
+                "ADMIN", "Active"
+        );
+        when(userRepository.findByUsernameIgnoreCase("admin")).thenReturn(Optional.of(user));
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "admin", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))
+        );
+
+        ResponseEntity<?> response = controller.me(auth);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        if (body == null) {
+            throw new AssertionError("Expected response body");
+        }
+        assertEquals("admin", body.get("username"));
+        assertEquals("admin@school.com", body.get("email"));
+        assertEquals("ADMIN", body.get("role"));
+        assertEquals("Active", body.get("status"));
+    }
+
+    @Test
+    void meReturnsUnauthorizedWhenAuthenticationIsNull() {
+        ResponseEntity<?> response = controller.me(null);
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
     }
 }

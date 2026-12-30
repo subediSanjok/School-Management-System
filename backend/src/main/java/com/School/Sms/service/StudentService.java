@@ -41,6 +41,8 @@ public class StudentService {
     }
 
     public void delete(String id) {
-        studentRepository.deleteById(id);
+        if (id != null) {
+            studentRepository.deleteById(id);
+        }
     }
 }

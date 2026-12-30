@@ -5,6 +5,8 @@ import { CrudModal } from '../components/CrudModal'
 import { PageHeader } from '../components/PageHeader'
 import { Shell } from '../components/Shell'
 import { Table } from '../components/Table'
+import { useAuth } from '../context/AuthContext'
+import { canMutateEndpoint, getDefaultRouteForRole } from '../utils/rbac'
 
 function getItemId(item, idField) {
   return item?.[idField]
@@ -22,10 +24,13 @@ export function ModulePage({
   fields = [],
   idField,
 }) {
+  const { user } = useAuth()
   const [items, setItems] = useState(fallbackItems)
   const [editingItem, setEditingItem] = useState(null)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const hasCrud = fields.length > 0 && Boolean(idField)
+  const canWrite = canMutateEndpoint(endpoint, user?.role)
+  const hasCrud = fields.length > 0 && Boolean(idField) && canWrite
+  const dashboardRoute = getDefaultRouteForRole(user?.role)
 
   useEffect(() => {
     let active = true
@@ -104,7 +109,7 @@ export function ModulePage({
     <Shell
       title={title}
       subtitle={subtitle}
-      toolbar={<Link className="primary-btn" to="/">Back to Dashboard</Link>}
+      toolbar={<Link className="primary-btn" to={dashboardRoute}>Back to Dashboard</Link>}
     >
       <PageHeader
         title={title}

@@ -84,7 +84,9 @@ public class AcademicService {
     }
 
     public void deleteSubject(String code) {
-        subjectRepository.deleteById(code);
+        if (code != null) {
+            subjectRepository.deleteById(code);
+        }
     }
 
     public ClassEntity createClass(ClassRequest request) {
@@ -99,7 +101,9 @@ public class AcademicService {
     }
 
     public void deleteClass(String code) {
-        classRepository.deleteById(code);
+        if (code != null) {
+            classRepository.deleteById(code);
+        }
     }
 
     public SectionEntity createSection(SectionRequest request) {
@@ -114,7 +118,9 @@ public class AcademicService {
     }
 
     public void deleteSection(String name) {
-        sectionRepository.deleteById(name);
+        if (name != null) {
+            sectionRepository.deleteById(name);
+        }
     }
 
     public RoutineEntity createRoutine(RoutineRequest request) {
@@ -129,7 +135,9 @@ public class AcademicService {
     }
 
     public void deleteRoutine(String period) {
-        routineRepository.deleteById(period);
+        if (period != null) {
+            routineRepository.deleteById(period);
+        }
     }
 
     public SyllabusEntity createSyllabus(SyllabusRequest request) {
@@ -144,7 +152,9 @@ public class AcademicService {
     }
 
     public void deleteSyllabus(String subject) {
-        syllabusRepository.deleteById(subject);
+        if (subject != null) {
+            syllabusRepository.deleteById(subject);
+        }
     }
 
     public HomeworkEntity createHomework(HomeworkRequest request) {
@@ -159,7 +169,9 @@ public class AcademicService {
     }
 
     public void deleteHomework(String title) {
-        homeworkRepository.deleteById(title);
+        if (title != null) {
+            homeworkRepository.deleteById(title);
+        }
     }
 
     public AssignmentEntity createAssignment(AssignmentRequest request) {
@@ -174,6 +186,8 @@ public class AcademicService {
     }
 
     public void deleteAssignment(String title) {
-        assignmentRepository.deleteById(title);
+        if (title != null) {
+            assignmentRepository.deleteById(title);
+        }
     }
 }

@@ -63,8 +63,12 @@ public class EmailVerificationService {
         user.setEmailVerificationExpiresAt(now.plus(expirationMinutes, ChronoUnit.MINUTES));
         userRepository.saveAndFlush(user);
 
+        String baseUrl = frontendUrl.replaceAll("/+$", "");
+        if (baseUrl == null) {
+            throw new IllegalStateException("Frontend URL is not configured");
+        }
         String verificationUrl = UriComponentsBuilder
-                .fromUriString(frontendUrl.replaceAll("/+$", ""))
+                .fromUriString(baseUrl)
                 .path("/menu/pages/authentication/email-verification")
                 .queryParam("token", token)
                 .build()

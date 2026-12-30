@@ -25,17 +25,17 @@ public class GenericApiController {
         this.genericApiService = genericApiService;
     }
 
-    @GetMapping("/{resource:^(?!students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}")
+    @GetMapping("/{resource:^(?!auth|students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}")
     public List<Map<String, Object>> findAll(@PathVariable String resource) {
         return genericApiService.findAll(resource);
     }
 
-    @PostMapping("/{resource:^(?!students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}")
+    @PostMapping("/{resource:^(?!auth|students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}")
     public Map<String, Object> create(@PathVariable String resource, @Valid @RequestBody Map<String, Object> body) {
         return genericApiService.create(resource, body);
     }
 
-    @PutMapping("/{resource:^(?!students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}/{resourceId}")
+    @PutMapping("/{resource:^(?!auth|students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}/{resourceId}")
     public Map<String, Object> update(
             @PathVariable String resource,
             @PathVariable String resourceId,
@@ -44,7 +44,7 @@ public class GenericApiController {
         return genericApiService.update(resource, resourceId, body);
     }
 
-    @DeleteMapping("/{resource:^(?!students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}/{resourceId}")
+    @DeleteMapping("/{resource:^(?!auth|students|teachers|parents|attendance|exams|fees|notices|subjects|classes|sections|routine|syllabus|homework|assignments|menu-items|academics|dashboard$).+}/{resourceId}")
     public ResponseEntity<Void> delete(@PathVariable String resource, @PathVariable String resourceId) {
         genericApiService.delete(resource, resourceId);
         return ResponseEntity.noContent().build();
