@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { deleteJson, getJson, postJson, putJson } from '../api'
 import { CrudModal } from '../components/CrudModal'
@@ -6,7 +6,9 @@ import { PageHeader } from '../components/PageHeader'
 import { Shell } from '../components/Shell'
 import { StatCard } from '../components/StatCard'
 import { StatusPill } from '../components/StatusPill'
-import { crudSchemas, fallbackData } from '../data/smsData'
+import { useAuth } from '../context/AuthContext'
+import { crudSchemas } from '../data/smsData'
+import { canMutateEndpoint, getDefaultRouteForRole } from '../utils/rbac'
 
 const academicTiles = [
   { label: 'Subjects', tone: 'blue' },
@@ -25,7 +27,7 @@ const academicTabs = [
   { label: 'Assignments', key: 'assignments' },
 ]
 
-function AcademicCard({ title, detail, status, accent, onEdit, onDelete }) {
+function AcademicCard({ title, detail, status, accent, canWrite, onEdit, onDelete }) {
   return (
     <article className={`entity-card academic-card ${accent}`}>
       <div className="entity-header">
@@ -36,15 +38,28 @@ function AcademicCard({ title, detail, status, accent, onEdit, onDelete }) {
         </div>
         <StatusPill value={status} />
       </div>
-      <div className="card-actions">
-        <button type="button" className="ghost-btn" onClick={onEdit}>Edit</button>
-        <button type="button" className="ghost-btn danger-btn" onClick={onDelete}>Delete</button>
-      </div>
+      {canWrite ? (
+        <div className="card-actions">
+          <button type="button" className="ghost-btn" onClick={onEdit}>Edit</button>
+          <button type="button" className="ghost-btn danger-btn" onClick={onDelete}>Delete</button>
+        </div>
+      ) : null}
     </article>
   )
 }
 
+function EmptyState({ message }) {
+  return (
+    <div className="notice-item notice-empty">
+      <div>
+        <strong>{message}</strong>
+      </div>
+    </div>
+  )
+}
+
 export function AcademicsPage() {
+  const { user } = useAuth()
   const [summary, setSummary] = useState({
     subjects: 0,
     classes: 0,
@@ -58,6 +73,7 @@ export function AcademicsPage() {
   const [syllabus, setSyllabus] = useState([])
   const [homework, setHomework] = useState([])
   const [assignments, setAssignments] = useState([])
+  const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('subjects')
   const [editingItem, setEditingItem] = useState(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -73,23 +89,27 @@ export function AcademicsPage() {
   }
 
   const activeResource = academicResources[activeTab]
+  const canWrite = canMutateEndpoint(activeResource?.endpoint, user?.role)
+  const dashboardRoute = getDefaultRouteForRole(user?.role)
+
+  const refreshSummary = useCallback(async () => {
+    const data = await getJson('/api/academics/dashboard').catch(() => null)
+    if (!data) {
+      setSummary({ subjects: 0, classes: 0, sections: 0, homework: 0 })
+      return
+    }
+    setSummary({
+      subjects: data.subjects ?? 0,
+      classes: data.classes ?? 0,
+      sections: data.sections ?? 0,
+      homework: data.homework ?? 0,
+    })
+  }, [])
 
   useEffect(() => {
     let active = true
-    getJson('/api/academics/dashboard')
-      .then((data) => {
-        if (!active) return
-        setSummary({
-          subjects: data.subjects ?? 0,
-          classes: data.classes ?? 0,
-          sections: data.sections ?? 0,
-          homework: data.homework ?? 0,
-        })
-      })
-      .catch(() => {
-        if (!active) return
-        setSummary({ subjects: 0, classes: 0, sections: 0, homework: 0 })
-      })
+    setLoading(true)
+    refreshSummary()
 
     const paths = [
       ['/api/subjects', setSubjects],
@@ -101,34 +121,31 @@ export function AcademicsPage() {
       ['/api/assignments', setAssignments],
     ]
 
-    Promise.all(paths.map(([path]) => getJson(path).catch(() => null))).then((results) => {
-      if (!active) return
-      const setters = [setSubjects, setClassesData, setSections, setRoutine, setSyllabus, setHomework, setAssignments]
-      const fallbacks = [
-        fallbackData.subjects,
-        fallbackData.classes,
-        fallbackData.sections,
-        fallbackData.routine,
-        fallbackData.syllabus,
-        fallbackData.homework,
-        fallbackData.assignments,
-      ]
-      results.forEach((result, index) => {
-        setters[index](Array.isArray(result) && result.length > 0 ? result : fallbacks[index])
+    Promise.all(paths.map(([path]) => getJson(path).catch(() => null)))
+      .then((results) => {
+        if (!active) return
+        paths.forEach(([, setter], index) => {
+          const result = results[index]
+          setter(Array.isArray(result) ? result : [])
+        })
       })
-    })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
 
     return () => {
       active = false
     }
-  }, [])
+  }, [refreshSummary])
 
   const openCreate = () => {
+    if (!canWrite) return
     setEditingItem(null)
     setDialogOpen(true)
   }
 
   const openEdit = (item) => {
+    if (!canWrite) return
     setEditingItem(item)
     setDialogOpen(true)
   }
@@ -139,7 +156,7 @@ export function AcademicsPage() {
   }
 
   const handleSubmit = async (payload) => {
-    if (!activeResource) return
+    if (!activeResource || !canWrite) return
 
     try {
       if (editingItem) {
@@ -149,16 +166,8 @@ export function AcademicsPage() {
         await postJson(activeResource.endpoint, payload)
       }
       const refreshed = await getJson(activeResource.endpoint).catch(() => null)
-      const fallbackMap = {
-        subjects: fallbackData.subjects,
-        classes: fallbackData.classes,
-        sections: fallbackData.sections,
-        routine: fallbackData.routine,
-        syllabus: fallbackData.syllabus,
-        homework: fallbackData.homework,
-        assignments: fallbackData.assignments,
-      }
-      activeResource.setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackMap[activeTab])
+      activeResource.setItems(Array.isArray(refreshed) ? refreshed : [])
+      await refreshSummary()
       closeDialog()
     } catch (error) {
       window.alert(error.message || `Unable to save ${activeTab}.`)
@@ -166,7 +175,7 @@ export function AcademicsPage() {
   }
 
   const handleDelete = async (item) => {
-    if (!activeResource) return
+    if (!activeResource || !canWrite) return
 
     const id = item[activeResource.idField]
     if (!window.confirm(`Delete ${id}?`)) {
@@ -176,25 +185,23 @@ export function AcademicsPage() {
     try {
       await deleteJson(`${activeResource.endpoint}/${encodeURIComponent(id)}`)
       const refreshed = await getJson(activeResource.endpoint).catch(() => null)
-      const fallbackMap = {
-        subjects: fallbackData.subjects,
-        classes: fallbackData.classes,
-        sections: fallbackData.sections,
-        routine: fallbackData.routine,
-        syllabus: fallbackData.syllabus,
-        homework: fallbackData.homework,
-        assignments: fallbackData.assignments,
-      }
-      activeResource.setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackMap[activeTab])
+      activeResource.setItems(Array.isArray(refreshed) ? refreshed : [])
+      await refreshSummary()
     } catch (error) {
       window.alert(error.message || `Unable to delete ${activeTab}.`)
     }
   }
 
   const renderAcademicContent = () => {
+    if (loading) {
+      return <EmptyState message={`Loading ${activeTab}...`} />
+    }
+
     switch (activeTab) {
       case 'subjects':
-        return (
+        return subjects.length === 0 ? (
+          <EmptyState message="No subjects yet." />
+        ) : (
           <div className="card-grid academic-grid">
             {subjects.map((item) => (
               <AcademicCard
@@ -203,6 +210,7 @@ export function AcademicsPage() {
                 detail={`${item.code} • ${item.teacher}`}
                 status={item.status}
                 accent="blue"
+                canWrite={canWrite}
                 onEdit={() => openEdit(item)}
                 onDelete={() => handleDelete(item)}
               />
@@ -210,7 +218,9 @@ export function AcademicsPage() {
           </div>
         )
       case 'classes':
-        return (
+        return classesData.length === 0 ? (
+          <EmptyState message="No classes yet." />
+        ) : (
           <div className="card-grid academic-grid">
             {classesData.map((item) => (
               <AcademicCard
@@ -219,6 +229,7 @@ export function AcademicsPage() {
                 detail={`${item.sectionCount} sections • ${item.studentCount} students`}
                 status={item.status}
                 accent="cyan"
+                canWrite={canWrite}
                 onEdit={() => openEdit(item)}
                 onDelete={() => handleDelete(item)}
               />
@@ -226,7 +237,9 @@ export function AcademicsPage() {
           </div>
         )
       case 'sections':
-        return (
+        return sections.length === 0 ? (
+          <EmptyState message="No sections yet." />
+        ) : (
           <div className="card-grid academic-grid">
             {sections.map((item) => (
               <AcademicCard
@@ -235,6 +248,7 @@ export function AcademicsPage() {
                 detail={`${item.className} • ${item.teacher}`}
                 status={item.status}
                 accent="amber"
+                canWrite={canWrite}
                 onEdit={() => openEdit(item)}
                 onDelete={() => handleDelete(item)}
               />
@@ -242,7 +256,9 @@ export function AcademicsPage() {
           </div>
         )
       case 'routine':
-        return (
+        return routine.length === 0 ? (
+          <EmptyState message="No routine entries yet." />
+        ) : (
           <div className="table-wrap">
             <table>
               <thead>
@@ -252,7 +268,7 @@ export function AcademicsPage() {
                   <th>Teacher</th>
                   <th>Time</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {canWrite ? <th>Actions</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -263,12 +279,14 @@ export function AcademicsPage() {
                     <td>{item.teacher}</td>
                     <td>{item.time}</td>
                     <td><StatusPill value={item.status} /></td>
-                    <td>
-                      <div className="row-actions">
-                        <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
-                        <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
-                      </div>
-                    </td>
+                    {canWrite ? (
+                      <td>
+                        <div className="row-actions">
+                          <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
+                          <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
+                        </div>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -276,7 +294,9 @@ export function AcademicsPage() {
           </div>
         )
       case 'syllabus':
-        return (
+        return syllabus.length === 0 ? (
+          <EmptyState message="No syllabus records yet." />
+        ) : (
           <div className="card-grid academic-grid">
             {syllabus.map((item) => (
               <AcademicCard
@@ -285,6 +305,7 @@ export function AcademicsPage() {
                 detail={`${item.topics} topics • ${item.progress}% complete`}
                 status={item.status}
                 accent="green"
+                canWrite={canWrite}
                 onEdit={() => openEdit(item)}
                 onDelete={() => handleDelete(item)}
               />
@@ -292,7 +313,9 @@ export function AcademicsPage() {
           </div>
         )
       case 'homework':
-        return (
+        return homework.length === 0 ? (
+          <EmptyState message="No homework assigned yet." />
+        ) : (
           <div className="table-wrap">
             <table>
               <thead>
@@ -302,7 +325,7 @@ export function AcademicsPage() {
                   <th>Due Date</th>
                   <th>Submitted</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {canWrite ? <th>Actions</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -313,12 +336,14 @@ export function AcademicsPage() {
                     <td>{item.dueDate}</td>
                     <td>{item.submitted}</td>
                     <td><StatusPill value={item.status} /></td>
-                    <td>
-                      <div className="row-actions">
-                        <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
-                        <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
-                      </div>
-                    </td>
+                    {canWrite ? (
+                      <td>
+                        <div className="row-actions">
+                          <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
+                          <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
+                        </div>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -326,7 +351,9 @@ export function AcademicsPage() {
           </div>
         )
       case 'assignments':
-        return (
+        return assignments.length === 0 ? (
+          <EmptyState message="No assignments yet." />
+        ) : (
           <div className="table-wrap">
             <table>
               <thead>
@@ -336,7 +363,7 @@ export function AcademicsPage() {
                   <th>Due Date</th>
                   <th>Submitted</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {canWrite ? <th>Actions</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -347,12 +374,14 @@ export function AcademicsPage() {
                     <td>{item.dueDate}</td>
                     <td>{item.submitted}</td>
                     <td><StatusPill value={item.status} /></td>
-                    <td>
-                      <div className="row-actions">
-                        <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
-                        <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
-                      </div>
-                    </td>
+                    {canWrite ? (
+                      <td>
+                        <div className="row-actions">
+                          <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
+                          <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
+                        </div>
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -370,8 +399,8 @@ export function AcademicsPage() {
       subtitle="Academic module with class cards, subject management, sections, routines, syllabus, homework, and assignments."
       toolbar={(
         <>
-          <Link className="ghost-btn" to="/">Admin Dashboard</Link>
-          <Link className="primary-btn" to="/menu/academics/subjects">Open Subjects</Link>
+          <Link className="ghost-btn" to={dashboardRoute}>Back to Dashboard</Link>
+          <Link className="primary-btn" to="/menu/academic/subjects">Open Subjects</Link>
         </>
       )}
     >
@@ -383,7 +412,7 @@ export function AcademicsPage() {
         actions={(
           <>
             <button type="button" className="ghost-btn">Export</button>
-            <button type="button" className="primary-btn" onClick={openCreate}>Add New</button>
+            {canWrite ? <button type="button" className="primary-btn" onClick={openCreate}>Add New</button> : null}
           </>
         )}
       />
@@ -392,7 +421,7 @@ export function AcademicsPage() {
         <div className="admin-hero-copy">
           <p className="eyebrow">Academics Dashboard</p>
           <h2>Manage the academic structure from one central screen.</h2>
-          <p>Everything here is connected to backend data and ready for validation-driven forms later.</p>
+          <p>Everything here is loaded directly from PostgreSQL and updated in real time.</p>
         </div>
         <div className="admin-hero-banner">
           <div>
@@ -449,20 +478,22 @@ export function AcademicsPage() {
       <section className="panel academic-main">
         <div className="panel-head">
           <h3>{activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}</h3>
-          <span>Validated backend data</span>
+          <span>Live database data</span>
         </div>
         {renderAcademicContent()}
       </section>
 
-      <CrudModal
-        open={dialogOpen}
-        title={editingItem ? `Edit ${activeTab}` : `Add ${activeTab}`}
-        fields={activeResource?.fields ?? []}
-        item={editingItem}
-        submitLabel={editingItem ? 'Update' : 'Create'}
-        onClose={closeDialog}
-        onSubmit={handleSubmit}
-      />
+      {canWrite ? (
+        <CrudModal
+          open={dialogOpen}
+          title={editingItem ? `Edit ${activeTab}` : `Add ${activeTab}`}
+          fields={activeResource?.fields ?? []}
+          item={editingItem}
+          submitLabel={editingItem ? 'Update' : 'Create'}
+          onClose={closeDialog}
+          onSubmit={handleSubmit}
+        />
+      ) : null}
     </Shell>
   )
 }

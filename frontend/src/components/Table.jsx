@@ -1,7 +1,9 @@
 import { StatusPill } from './StatusPill'
 
-export function Table({ columns, rows, items = rows, pillIndex = -1, renderActions }) {
+export function Table({ columns, rows, items = rows, pillIndex = -1, renderActions, emptyMessage = 'No records found.' }) {
   const hasActions = typeof renderActions === 'function'
+  const colSpan = columns.length + (hasActions ? 1 : 0)
+
   return (
     <div className="table-wrap">
       <table>
@@ -14,7 +16,13 @@ export function Table({ columns, rows, items = rows, pillIndex = -1, renderActio
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, rowIndex) => (
+          {rows.length === 0 ? (
+            <tr>
+              <td colSpan={colSpan} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>
+                {emptyMessage}
+              </td>
+            </tr>
+          ) : rows.map((row, rowIndex) => (
             <tr key={`${items[rowIndex]?.id ?? row[0]}-${rowIndex}`}>
               {row.map((cell, index) => (
                 <td key={`${row[0]}-${index}`}>

@@ -33,9 +33,7 @@ const ADMIN_ONLY_PREFIXES = [
   '/menu/hrm/leave/',
   '/menu/academic/finance-collection/',
   '/menu/membership-plan/',
-  '/menu/cms/',
   '/menu/general-settings/',
-  '/menu/layout/',
   '/menu/utilities/',
   '/menu/changelog/',
   '/menu/academic/library/',
@@ -131,7 +129,6 @@ export function filterSidebarMenu(menu, role) {
     return menu
   }
   return menu
-    .filter((group) => group.title !== 'Pages')
     .map((group) => {
       const filteredItems = filterMenuItems(group.items || [], normalized)
       if (filteredItems.length === 0) return null

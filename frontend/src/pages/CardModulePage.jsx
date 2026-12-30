@@ -4,6 +4,8 @@ import { deleteJson, getJson, postJson, putJson } from '../api'
 import { CrudModal } from '../components/CrudModal'
 import { PageHeader } from '../components/PageHeader'
 import { Shell } from '../components/Shell'
+import { useAuth } from '../context/AuthContext'
+import { canMutateEndpoint, getDefaultRouteForRole } from '../utils/rbac'
 
 function getItemId(item, idField) {
   return item?.[idField]
@@ -13,32 +15,44 @@ export function CardModulePage({
   title,
   subtitle,
   endpoint,
-  fallbackItems,
+  fallbackItems: _fallbackItems,
   renderCard,
   fields = [],
   idField,
 }) {
-  const [items, setItems] = useState(fallbackItems)
+  const { user } = useAuth()
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const hasCrud = fields.length > 0 && Boolean(idField)
+  const canWrite = canMutateEndpoint(endpoint, user?.role)
+  const hasCrud = fields.length > 0 && Boolean(idField) && canWrite
+  const dashboardRoute = getDefaultRouteForRole(user?.role)
 
   useEffect(() => {
     let active = true
+    setLoading(true)
+    setError(null)
     getJson(endpoint)
       .then((data) => {
-        if (active) {
-          setItems(Array.isArray(data) && data.length > 0 ? data : fallbackItems)
-        }
+        if (!active) return
+        setItems(Array.isArray(data) ? data : [])
+        setError(null)
       })
-      .catch(() => {
-        if (active) setItems(fallbackItems)
+      .catch((err) => {
+        if (!active) return
+        setItems([])
+        setError(err?.message || 'Unable to load records.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
       })
 
     return () => {
       active = false
     }
-  }, [endpoint, fallbackItems])
+  }, [endpoint])
 
   const cardItems = useMemo(() => items ?? [], [items])
 
@@ -68,10 +82,11 @@ export function CardModulePage({
         await postJson(endpoint, payload)
       }
       const refreshed = await getJson(endpoint).catch(() => null)
-      setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackItems)
+      setItems(Array.isArray(refreshed) ? refreshed : [])
+      setError(null)
       closeDialog()
-    } catch (error) {
-      window.alert(error.message || `Unable to save ${title.toLowerCase()}.`)
+    } catch (err) {
+      window.alert(err.message || `Unable to save ${title.toLowerCase()}.`)
     }
   }
 
@@ -85,9 +100,10 @@ export function CardModulePage({
     try {
       await deleteJson(`${endpoint}/${encodeURIComponent(id)}`)
       const refreshed = await getJson(endpoint).catch(() => null)
-      setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackItems)
-    } catch (error) {
-      window.alert(error.message || `Unable to delete ${title.toLowerCase()}.`)
+      setItems(Array.isArray(refreshed) ? refreshed : [])
+      setError(null)
+    } catch (err) {
+      window.alert(err.message || `Unable to delete ${title.toLowerCase()}.`)
     }
   }
 
@@ -95,7 +111,7 @@ export function CardModulePage({
     <Shell
       title={title}
       subtitle={subtitle}
-      toolbar={<Link className="primary-btn" to="/">Back to Dashboard</Link>}
+      toolbar={<Link className="primary-btn" to={dashboardRoute}>Back to Dashboard</Link>}
     >
       <PageHeader
         title={`${title} Grid`}
@@ -113,14 +129,23 @@ export function CardModulePage({
       <section className="panel">
         <div className="panel-head">
           <h3>{title} Grid</h3>
-          <span>{cardItems.length} records</span>
+          <span>{loading ? 'Loading...' : `${cardItems.length} records`}</span>
         </div>
-        <div className="card-grid">
-          {cardItems.map((item) => renderCard(item, {
-            onEdit: () => openEdit(item),
-            onDelete: () => handleDelete(item),
-          }))}
-        </div>
+        {cardItems.length === 0 ? (
+          <div className="notice-item notice-empty">
+            <div>
+              <strong>{loading ? 'Loading records...' : error || 'No records yet.'}</strong>
+              {!loading && !error ? <p>Add a new record to get started.</p> : null}
+            </div>
+          </div>
+        ) : (
+          <div className="card-grid">
+            {cardItems.map((item) => renderCard(item, {
+              onEdit: hasCrud ? () => openEdit(item) : undefined,
+              onDelete: hasCrud ? () => handleDelete(item) : undefined,
+            }))}
+          </div>
+        )}
       </section>
 
       {hasCrud ? (

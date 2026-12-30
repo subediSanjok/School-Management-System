@@ -17,15 +17,17 @@ export function ModulePage({
   subtitle,
   columns,
   endpoint,
-  fallbackItems = [],
-  fallbackRows = [],
+  fallbackItems: _fallbackItems,
+  fallbackRows: _fallbackRows,
   pillIndex = -1,
   mapRows,
   fields = [],
   idField,
 }) {
   const { user } = useAuth()
-  const [items, setItems] = useState(fallbackItems)
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const canWrite = canMutateEndpoint(endpoint, user?.role)
@@ -34,27 +36,34 @@ export function ModulePage({
 
   useEffect(() => {
     let active = true
+    setLoading(true)
+    setError(null)
     getJson(endpoint)
       .then((data) => {
-        if (active) {
-          setItems(Array.isArray(data) && data.length > 0 ? data : fallbackItems)
-        }
+        if (!active) return
+        setItems(Array.isArray(data) ? data : [])
+        setError(null)
       })
-      .catch(() => {
-        if (active) setItems(fallbackItems)
+      .catch((err) => {
+        if (!active) return
+        setItems([])
+        setError(err?.message || 'Unable to load records.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
       })
 
     return () => {
       active = false
     }
-  }, [endpoint, fallbackItems])
+  }, [endpoint])
 
   const rows = useMemo(() => {
     if (typeof mapRows === 'function') {
       return mapRows(items)
     }
-    return fallbackRows
-  }, [items, mapRows, fallbackRows])
+    return []
+  }, [items, mapRows])
 
   const openCreate = () => {
     if (!hasCrud) return
@@ -82,10 +91,11 @@ export function ModulePage({
         await postJson(endpoint, payload)
       }
       const refreshed = await getJson(endpoint).catch(() => null)
-      setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackItems)
+      setItems(Array.isArray(refreshed) ? refreshed : [])
+      setError(null)
       closeDialog()
-    } catch (error) {
-      window.alert(error.message || `Unable to save ${title.toLowerCase()}.`)
+    } catch (err) {
+      window.alert(err.message || `Unable to save ${title.toLowerCase()}.`)
     }
   }
 
@@ -99,9 +109,10 @@ export function ModulePage({
     try {
       await deleteJson(`${endpoint}/${encodeURIComponent(id)}`)
       const refreshed = await getJson(endpoint).catch(() => null)
-      setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackItems)
-    } catch (error) {
-      window.alert(error.message || `Unable to delete ${title.toLowerCase()}.`)
+      setItems(Array.isArray(refreshed) ? refreshed : [])
+      setError(null)
+    } catch (err) {
+      window.alert(err.message || `Unable to delete ${title.toLowerCase()}.`)
     }
   }
 
@@ -127,13 +138,14 @@ export function ModulePage({
       <section className="panel">
         <div className="panel-head">
           <h3>{title} List</h3>
-          <span>{items.length} records</span>
+          <span>{loading ? 'Loading...' : `${items.length} records`}</span>
         </div>
         <Table
           columns={columns}
           rows={rows}
           items={items}
           pillIndex={pillIndex}
+          emptyMessage={loading ? 'Loading records...' : error || 'No records yet.'}
           renderActions={hasCrud ? (item) => (
             <>
               <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>

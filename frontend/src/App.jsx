@@ -52,35 +52,19 @@ import { TodoPage } from './pages/TodoPage'
 import { UsersPage } from './pages/UsersPage'
 import { VehiclePage } from './pages/VehiclePage'
 import { apiViews, menuRoutes } from './data/smsData'
-import { DefaultPage } from './pages/DefaultPage'
-import { MiniPage } from './pages/MiniPage'
-import { RtlPage } from './pages/RtlPage'
-import { BoxPage } from './pages/BoxPage'
 import { MembershipPlansPage } from './pages/MembershipPlansPage'
 import { MembershipAddonsPage } from './pages/MembershipAddonsPage'
 import { TransactionsPage } from './pages/TransactionsPage'
-import { BlogPage } from './pages/BlogPage'
-import { AllBlogsPage } from './pages/AllBlogsPage'
-import { CategoriesPage } from './pages/CategoriesPage'
-import { TagsPage } from './pages/TagsPage'
-import { CountriesPage } from './pages/CountriesPage'
-import { StatesPage } from './pages/StatesPage'
-import { CitiesPage } from './pages/CitiesPage'
-import { FaqPage } from './pages/FaqPage'
 import { ContactMessagesPage } from './pages/ContactMessagesPage'
 import { TicketsPage } from './pages/TicketsPage'
 import { LoginPage } from './pages/LoginPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { EmailVerificationPage } from './pages/EmailVerificationPage'
-import { LockScreenPage } from './pages/LockScreenPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { Error401Page } from './pages/401ErrorPage'
 import { Error403Page } from './pages/403ErrorPage'
 import { Error404Page } from './pages/404ErrorPage'
-import { BlankPagePage } from './pages/BlankPagePage'
-import { ComingSoonPage } from './pages/ComingSoonPage'
-import { UnderMaintenancePage } from './pages/UnderMaintenancePage'
 import { ProfileSettingsPage } from './pages/ProfileSettingsPage'
 import { SecuritySettingsPage } from './pages/SecuritySettingsPage'
 import { NotificationPage } from './pages/NotificationPage'
@@ -224,21 +208,9 @@ const extraMenuMap = {
   '/menu/user-management/delete-account-request': DeleteAccountRequestPage,
   '/menu/academic/finance-collection/fees-group': FeesGroupPage,
   '/menu/academic/finance-collection/fees-type': FeesTypePage,
-  '/menu/layout/default': DefaultPage,
-  '/menu/layout/mini': MiniPage,
-  '/menu/layout/rtl': RtlPage,
-  '/menu/layout/box': BoxPage,
   '/menu/membership-plan/membership-plans': MembershipPlansPage,
   '/menu/membership-plan/membership-addons': MembershipAddonsPage,
   '/menu/membership-plan/transactions': TransactionsPage,
-  '/menu/cms/pages/blog': BlogPage,
-  '/menu/cms/pages/all-blogs': AllBlogsPage,
-  '/menu/cms/pages/categories': CategoriesPage,
-  '/menu/cms/pages/tags': TagsPage,
-  '/menu/cms/location/countries': CountriesPage,
-  '/menu/cms/location/states': StatesPage,
-  '/menu/cms/location/cities': CitiesPage,
-  '/menu/cms/faq/faq': FaqPage,
   '/menu/support/contact-messages': ContactMessagesPage,
   '/menu/support/tickets': TicketsPage,
   '/menu/pages/authentication/login': LoginPage,
@@ -246,13 +218,9 @@ const extraMenuMap = {
   '/menu/pages/authentication/reset-password': ResetPasswordPage,
   '/menu/pages/authentication/register': RegisterPage,
   '/menu/pages/authentication/email-verification': EmailVerificationPage,
-  '/menu/pages/authentication/lock-screen': LockScreenPage,
   '/menu/pages/error-pages/401-error': Error401Page,
   '/menu/pages/error-pages/403-error': Error403Page,
   '/menu/pages/error-pages/404-error': Error404Page,
-  '/menu/pages/blank-page': BlankPagePage,
-  '/menu/pages/coming-soon': ComingSoonPage,
-  '/menu/pages/under-maintenance': UnderMaintenancePage,
   '/menu/general-settings/profile-settings': ProfileSettingsPage,
   '/menu/general-settings/security-settings': SecuritySettingsPage,
   '/menu/general-settings/notification': NotificationPage,

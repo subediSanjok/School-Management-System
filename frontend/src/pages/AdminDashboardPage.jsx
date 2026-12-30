@@ -1,19 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CrudModal } from '../components/CrudModal'
 import { getJson, postJson } from '../api'
 import { PageHeader } from '../components/PageHeader'
 import { Shell } from '../components/Shell'
-import { StatCard } from '../components/StatCard'
 import { StatusPill } from '../components/StatusPill'
 import {
   adminStats,
   adminTiles,
-  attendanceDays,
   crudSchemas,
-  fallbackData,
   navSections,
-  schedule,
 } from '../data/smsData'
 
 export function AdminDashboardPage() {
@@ -22,38 +18,56 @@ export function AdminDashboardPage() {
     teachers: 0,
     parents: 0,
     notices: 0,
+    averageAttendance: 0,
   })
-  const [noticeRows, setNoticeRows] = useState(fallbackData.notices)
+  const [noticeRows, setNoticeRows] = useState([])
+  const [routineRows, setRoutineRows] = useState([])
+  const [attendanceRows, setAttendanceRows] = useState([])
   const [addNoticeOpen, setAddNoticeOpen] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    getJson('/api/dashboard/admin')
-      .then((data) => {
-        if (!active) return
-        setSummary({
-          students: data.students ?? 0,
-          teachers: data.teachers ?? 0,
-          parents: data.parents ?? 0,
-          notices: data.notices ?? 0,
-        })
-        setNoticeRows(Array.isArray(data.recentNotices) ? data.recentNotices : fallbackData.notices)
-      })
-      .catch(() => {
-        if (!active) return
-        setSummary({
-          students: fallbackData.students.length,
-          teachers: fallbackData.teachers.length,
-          parents: fallbackData.parents.length,
-          notices: fallbackData.notices.length,
-        })
-        setNoticeRows(fallbackData.notices)
-      })
+  const loadDashboard = useCallback(async () => {
+    const [adminResult, routineResult, attendanceResult] = await Promise.allSettled([
+      getJson('/api/dashboard/admin'),
+      getJson('/api/routine'),
+      getJson('/api/attendance'),
+    ])
 
-    return () => {
-      active = false
+    if (adminResult.status === 'fulfilled' && adminResult.value) {
+      const data = adminResult.value
+      setSummary({
+        students: data.students ?? 0,
+        teachers: data.teachers ?? 0,
+        parents: data.parents ?? 0,
+        notices: data.notices ?? 0,
+        averageAttendance: data.averageAttendance ?? 0,
+      })
+      setNoticeRows(Array.isArray(data.recentNotices) ? data.recentNotices : [])
+    } else {
+      setSummary({
+        students: 0,
+        teachers: 0,
+        parents: 0,
+        notices: 0,
+        averageAttendance: 0,
+      })
+      setNoticeRows([])
     }
+
+    setRoutineRows(
+      routineResult.status === 'fulfilled' && Array.isArray(routineResult.value)
+        ? routineResult.value
+        : [],
+    )
+    setAttendanceRows(
+      attendanceResult.status === 'fulfilled' && Array.isArray(attendanceResult.value)
+        ? attendanceResult.value
+        : [],
+    )
   }, [])
+
+  useEffect(() => {
+    loadDashboard()
+  }, [loadDashboard])
 
   const quickLinks = useMemo(() => navSections.slice(1), [])
 
@@ -63,10 +77,7 @@ export function AdminDashboardPage() {
   const handleAddNotice = async (payload) => {
     try {
       await postJson('/api/notices', payload)
-      const refreshed = await getJson('/api/notices').catch(() => null)
-      const nextRows = Array.isArray(refreshed) && refreshed.length > 0 ? refreshed.slice(0, 4) : fallbackData.notices
-      setNoticeRows(nextRows)
-      setSummary((current) => ({ ...current, notices: nextRows.length }))
+      await loadDashboard()
       closeAddNotice()
     } catch (error) {
       window.alert(error.message || 'Unable to create notice.')
@@ -76,7 +87,6 @@ export function AdminDashboardPage() {
   return (
     <Shell
       title="Admin Dashboard"
-      // subtitle="Default landing view for administrators, built to mirror a modern school ERP control center."
       toolbar={(
         <>
           <Link className="ghost-btn" to="/students">Manage Students</Link>
@@ -87,7 +97,6 @@ export function AdminDashboardPage() {
       <PageHeader
         title="Admin Dashboard"
         breadcrumb="Home / Dashboard"
-        // subtitle="Welcome back, Admin. Here's the latest overview of school and college activity."
         searchPlaceholder="Search dashboard..."
         actions={(
           <>
@@ -101,9 +110,6 @@ export function AdminDashboardPage() {
         <div className="admin-hero-copy">
           <p className="eyebrow">Admin Dashboard</p>
           <h2>Welcome back, Admin. Here is everything happening today.</h2>
-          {/* <p>
-            Use this overview to monitor academics, attendance, communication, and fee collection from one place.
-          </p> */}
         </div>
         <div className="admin-hero-banner">
           <div>
@@ -159,18 +165,24 @@ export function AdminDashboardPage() {
         <article className="panel">
           <div className="panel-head">
             <h3>Attendance</h3>
-            <span>Weekly status</span>
+            <span>Class summary</span>
           </div>
           <div className="attendance-wrap">
             <div className="donut">
-              <strong>95%</strong>
+              <strong>{summary.averageAttendance}%</strong>
               <span>Present</span>
             </div>
             <div className="attendance-bars">
-              {[64, 80, 72, 96, 70, 88, 92].map((value, index) => (
-                <div className="bar-wrap" key={`${value}-${index}`}>
-                  <div className="bar-fill" style={{ height: `${value}%` }} />
-                  <small>{attendanceDays[index]}</small>
+              {attendanceRows.length === 0 ? (
+                <div className="notice-item notice-empty">
+                  <div>
+                    <strong>No attendance data yet</strong>
+                  </div>
+                </div>
+              ) : attendanceRows.map((item) => (
+                <div className="bar-wrap" key={item.className}>
+                  <div className="bar-fill" style={{ height: `${item.attendancePercent}%` }} />
+                  <small>{item.className}</small>
                 </div>
               ))}
             </div>
@@ -183,7 +195,13 @@ export function AdminDashboardPage() {
             <span>Latest updates</span>
           </div>
           <div className="notice-list">
-            {noticeRows.map((item) => (
+            {noticeRows.length === 0 ? (
+              <div className="notice-item notice-empty">
+                <div>
+                  <strong>No notices yet</strong>
+                </div>
+              </div>
+            ) : noticeRows.map((item) => (
               <div className="notice-item" key={item.title}>
                 <div>
                   <strong>{item.title}</strong>
@@ -203,11 +221,17 @@ export function AdminDashboardPage() {
             <span>Classes and activities</span>
           </div>
           <div className="schedule-list">
-            {schedule.map(([day, subject, time]) => (
-              <div className="schedule-row" key={day}>
-                <strong>{day}</strong>
-                <span>{subject}</span>
-                <small>{time}</small>
+            {routineRows.length === 0 ? (
+              <div className="notice-item notice-empty">
+                <div>
+                  <strong>No routine scheduled yet</strong>
+                </div>
+              </div>
+            ) : routineRows.map((item) => (
+              <div className="schedule-row" key={`${item.period}-${item.subject}`}>
+                <strong>{item.period}</strong>
+                <span>{item.subject}</span>
+                <small>{item.time}</small>
               </div>
             ))}
           </div>

@@ -5,11 +5,16 @@ import { CrudModal } from '../components/CrudModal'
 import { PageHeader } from '../components/PageHeader'
 import { Shell } from '../components/Shell'
 import { Table } from '../components/Table'
-import { apiViews, crudSchemas, fallbackData } from '../data/smsData'
+import { useAuth } from '../context/AuthContext'
+import { apiViews, crudSchemas } from '../data/smsData'
+import { canMutateEndpoint, getDefaultRouteForRole } from '../utils/rbac'
 
 export function TeachersPage() {
   const navigate = useNavigate()
-  const [items, setItems] = useState(fallbackData.teachers)
+  const { user } = useAuth()
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const endpoint = apiViews.teachers.endpoint
@@ -18,40 +23,49 @@ export function TeachersPage() {
   const columns = apiViews.teachers.columns
   const fields = crudSchemas.teachers.fields
   const idField = crudSchemas.teachers.idField
-  const fallbackItems = fallbackData.teachers
-  const fallbackRows = fallbackData.teachers.map((item) => [item.id, item.name, item.subject, item.email, item.phone, item.status])
   const pillIndex = 5
+  const canWrite = canMutateEndpoint(endpoint, user?.role)
+  const dashboardRoute = getDefaultRouteForRole(user?.role)
 
   useEffect(() => {
     let active = true
+    setLoading(true)
+    setError(null)
     getJson(endpoint)
       .then((data) => {
-        if (active) {
-          setItems(Array.isArray(data) && data.length > 0 ? data : fallbackItems)
-        }
+        if (!active) return
+        setItems(Array.isArray(data) ? data : [])
+        setError(null)
       })
-      .catch(() => {
-        if (active) setItems(fallbackItems)
+      .catch((err) => {
+        if (!active) return
+        setItems([])
+        setError(err?.message || 'Unable to load teachers.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
       })
 
     return () => {
       active = false
     }
-  }, [])
+  }, [endpoint])
 
   const rows = useMemo(() => {
     if (typeof apiViews.teachers.map === 'function') {
       return apiViews.teachers.map(items)
     }
-    return fallbackRows
+    return []
   }, [items])
 
   const openCreate = () => {
+    if (!canWrite) return
     setEditingItem(null)
     setDialogOpen(true)
   }
 
   const openEdit = (item) => {
+    if (!canWrite) return
     setEditingItem(item)
     setDialogOpen(true)
   }
@@ -70,14 +84,16 @@ export function TeachersPage() {
         await postJson(endpoint, payload)
       }
       const refreshed = await getJson(endpoint).catch(() => null)
-      setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackItems)
+      setItems(Array.isArray(refreshed) ? refreshed : [])
+      setError(null)
       closeDialog()
-    } catch (error) {
-      window.alert(error.message || `Unable to save ${title.toLowerCase()}.`)
+    } catch (err) {
+      window.alert(err.message || `Unable to save ${title.toLowerCase()}.`)
     }
   }
 
   const handleDelete = async (item) => {
+    if (!canWrite) return
     const id = item?.[idField]
     if (!window.confirm(`Delete ${id}?`)) {
       return
@@ -86,9 +102,10 @@ export function TeachersPage() {
     try {
       await deleteJson(`${endpoint}/${encodeURIComponent(id)}`)
       const refreshed = await getJson(endpoint).catch(() => null)
-      setItems(Array.isArray(refreshed) && refreshed.length > 0 ? refreshed : fallbackItems)
-    } catch (error) {
-      window.alert(error.message || `Unable to delete ${title.toLowerCase()}.`)
+      setItems(Array.isArray(refreshed) ? refreshed : [])
+      setError(null)
+    } catch (err) {
+      window.alert(err.message || `Unable to delete ${title.toLowerCase()}.`)
     }
   }
 
@@ -100,7 +117,7 @@ export function TeachersPage() {
     <Shell
       title={title}
       subtitle={subtitle}
-      toolbar={<Link className="primary-btn" to="/">Back to Dashboard</Link>}
+      toolbar={<Link className="primary-btn" to={dashboardRoute}>Back to Dashboard</Link>}
     >
       <PageHeader
         title={title}
@@ -110,7 +127,7 @@ export function TeachersPage() {
         actions={(
           <>
             <button type="button" className="ghost-btn">Export</button>
-            <button type="button" className="primary-btn" onClick={openCreate}>Add New</button>
+            {canWrite ? <button type="button" className="primary-btn" onClick={openCreate}>Add New</button> : null}
           </>
         )}
       />
@@ -118,32 +135,39 @@ export function TeachersPage() {
       <section className="panel">
         <div className="panel-head">
           <h3>{title} List</h3>
-          <span>{items.length} records</span>
+          <span>{loading ? 'Loading...' : `${items.length} records`}</span>
         </div>
         <Table
           columns={columns}
           rows={rows}
           items={items}
           pillIndex={pillIndex}
+          emptyMessage={loading ? 'Loading teachers...' : error || 'No teachers yet.'}
           renderActions={(item) => (
             <>
               <button type="button" className="ghost-btn compact-btn" onClick={() => handleViewDashboard(item)} title="View Teacher Dashboard">Dashboard</button>
-              <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
-              <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
+              {canWrite ? (
+                <>
+                  <button type="button" className="ghost-btn compact-btn" onClick={() => openEdit(item)}>Edit</button>
+                  <button type="button" className="primary-btn compact-btn danger-btn" onClick={() => handleDelete(item)}>Delete</button>
+                </>
+              ) : null}
             </>
           )}
         />
       </section>
 
-      <CrudModal
-        open={dialogOpen}
-        title={editingItem ? `Edit ${title}` : `Add ${title}`}
-        fields={fields}
-        item={editingItem}
-        submitLabel={editingItem ? 'Update' : 'Create'}
-        onClose={closeDialog}
-        onSubmit={handleSubmit}
-      />
+      {canWrite ? (
+        <CrudModal
+          open={dialogOpen}
+          title={editingItem ? `Edit ${title}` : `Add ${title}`}
+          fields={fields}
+          item={editingItem}
+          submitLabel={editingItem ? 'Update' : 'Create'}
+          onClose={closeDialog}
+          onSubmit={handleSubmit}
+        />
+      ) : null}
     </Shell>
   )
 }

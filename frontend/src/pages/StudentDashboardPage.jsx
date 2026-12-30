@@ -7,7 +7,7 @@ import { StatusPill } from '../components/StatusPill'
 import { Table } from '../components/Table'
 import { DashboardNav } from '../components/DashboardNav'
 import { useAuth } from '../context/AuthContext'
-import { apiViews, studentSchedule } from '../data/smsData'
+import { apiViews } from '../data/smsData'
 import { ROLES } from '../utils/rbac'
 
 export function StudentDashboardPage() {
@@ -19,6 +19,7 @@ export function StudentDashboardPage() {
   const [students, setStudents] = useState([])
   const [parents, setParents] = useState([])
   const [teachers, setTeachers] = useState([])
+  const [routine, setRoutine] = useState([])
   const [relatedParents, setRelatedParents] = useState([])
   const [relatedTeachers, setRelatedTeachers] = useState([])
   const [assignmentsCount, setAssignmentsCount] = useState(0)
@@ -35,17 +36,20 @@ export function StudentDashboardPage() {
       getJson(apiViews.notices.endpoint),
       getJson(apiViews.parents.endpoint),
       getJson(apiViews.teachers.endpoint),
+      getJson('/api/routine').catch(() => []),
     ])
-      .then(([studentsData, assignments, notices, parentsData, teachersData]) => {
+      .then(([studentsData, assignments, notices, parentsData, teachersData, routineData]) => {
         if (!active) return
 
         const normalizedStudents = Array.isArray(studentsData) ? studentsData : []
         const normalizedParents = Array.isArray(parentsData) ? parentsData : []
         const normalizedTeachers = Array.isArray(teachersData) ? teachersData : []
+        const normalizedRoutine = Array.isArray(routineData) ? routineData : []
 
         setStudents(normalizedStudents)
         setParents(normalizedParents)
         setTeachers(normalizedTeachers)
+        setRoutine(normalizedRoutine)
 
         let selectedStudent = null
         if (studentId) {
@@ -205,7 +209,7 @@ export function StudentDashboardPage() {
 
       <section className="stats-grid">
         <StatCard label="Attendance" value={`${attendancePercent}%`} tone="green" />
-        <StatCard label="Classes Today" value={String(studentSchedule.length)} tone="blue" />
+        <StatCard label="Classes Today" value={String(routine.length)} tone="blue" />
         <StatCard label="Assignments" value={String(assignmentsCount)} tone="amber" />
         <StatCard label="Notices" value={String(noticesCount)} tone="cyan" />
       </section>
@@ -217,10 +221,16 @@ export function StudentDashboardPage() {
             <span>Schedule</span>
           </div>
           <div className="schedule-list">
-            {studentSchedule.map((item) => (
-              <div className="schedule-row" key={item.title}>
-                <strong>{item.title}</strong>
-                <span>{item.room}</span>
+            {routine.length === 0 ? (
+              <div className="notice-item notice-empty">
+                <div>
+                  <strong>No classes scheduled yet</strong>
+                </div>
+              </div>
+            ) : routine.map((item) => (
+              <div className="schedule-row" key={`${item.period}-${item.subject}`}>
+                <strong>{item.subject}</strong>
+                <span>{item.teacher || item.period}</span>
                 <small>{item.time}</small>
               </div>
             ))}

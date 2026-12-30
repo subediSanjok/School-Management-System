@@ -34,15 +34,6 @@ export const sidebarMenu = [
     ],
   },
   {
-    title: 'Layout',
-    items: [
-      { label: 'Default', to: '/menu/layout/default' },
-      { label: 'Mini', to: '/menu/layout/mini' },
-      { label: 'RTL', to: '/menu/layout/rtl' },
-      { label: 'Box', to: '/menu/layout/box' },
-    ],
-  },
-  {
     title: 'People',
     items: [
       {
@@ -230,64 +221,10 @@ export const sidebarMenu = [
     ],
   },
   {
-    title: 'CMS',
-    items: [
-      {
-        label: 'Pages',
-        children: [
-          { label: 'Blog', to: '/menu/cms/pages/blog' },
-          { label: 'All Blogs', to: '/menu/cms/pages/all-blogs' },
-          { label: 'Categories', to: '/menu/cms/pages/categories' },
-          { label: 'Tags', to: '/menu/cms/pages/tags' },
-        ],
-      },
-      {
-        label: 'Location',
-        children: [
-          { label: 'Countries', to: '/menu/cms/location/countries' },
-          { label: 'States', to: '/menu/cms/location/states' },
-          { label: 'Cities', to: '/menu/cms/location/cities' },
-        ],
-      },
-      {
-        label: 'FAQ',
-        children: [
-          { label: 'FAQ', to: '/menu/cms/faq/faq' },
-        ],
-      },
-    ],
-  },
-  {
     title: 'Support',
     items: [
       { label: 'Contact Messages', to: '/menu/support/contact-messages' },
       { label: 'Tickets', to: '/menu/support/tickets' },
-    ],
-  },
-  {
-    title: 'Pages',
-    items: [
-      {
-        label: 'Authentication',
-        children: [
-          { label: 'Login', to: '/menu/pages/authentication/login' },
-          { label: 'Forgot Password', to: '/menu/pages/authentication/forgot-password' },
-          { label: 'Reset Password', to: '/menu/pages/authentication/reset-password' },
-          { label: 'Email Verification', to: '/menu/pages/authentication/email-verification' },
-          { label: 'Lock Screen', to: '/menu/pages/authentication/lock-screen' },
-        ],
-      },
-      {
-        label: 'Error Pages',
-        children: [
-          { label: '401 Error', to: '/menu/pages/error-pages/401-error' },
-          { label: '403 Error', to: '/menu/pages/error-pages/403-error' },
-          { label: '404 Error', to: '/menu/pages/error-pages/404-error' },
-        ],
-      },
-      { label: 'Blank Page', to: '/menu/pages/blank-page' },
-      { label: 'Coming Soon', to: '/menu/pages/coming-soon' },
-      { label: 'Under Maintenance', to: '/menu/pages/under-maintenance' },
     ],
   },
   {

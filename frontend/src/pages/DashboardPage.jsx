@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CrudModal } from '../components/CrudModal'
 import { getJson, postJson } from '../api'
 import { StatCard } from '../components/StatCard'
 import { StatusPill } from '../components/StatusPill'
 import { Shell } from '../components/Shell'
-import { dashboardCards, fallbackData, navSections, schedule, apiViews, crudSchemas } from '../data/smsData'
+import { dashboardCards, navSections, apiViews, crudSchemas } from '../data/smsData'
 
 export function DashboardPage() {
   const [summary, setSummary] = useState({
@@ -14,42 +14,48 @@ export function DashboardPage() {
     parents: 0,
     notices: 0,
   })
-  const [noticeRows, setNoticeRows] = useState(fallbackData.notices)
+  const [noticeRows, setNoticeRows] = useState([])
+  const [routineRows, setRoutineRows] = useState([])
+  const [attendanceRows, setAttendanceRows] = useState([])
   const [addNoticeOpen, setAddNoticeOpen] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    Promise.all([
+  const loadDashboard = useCallback(async () => {
+    const [studentsRes, teachersRes, parentsRes, noticesRes, routineRes, attendanceRes] = await Promise.allSettled([
       getJson(apiViews.students.endpoint),
       getJson(apiViews.teachers.endpoint),
       getJson(apiViews.parents.endpoint),
       getJson(apiViews.notices.endpoint),
+      getJson('/api/routine'),
+      getJson('/api/attendance'),
     ])
-      .then(([students, teachers, parents, notices]) => {
-        if (!active) return
-        setSummary({
-          students: students.length,
-          teachers: teachers.length,
-          parents: parents.length,
-          notices: notices.length,
-        })
-        setNoticeRows(notices.slice(0, 4))
-      })
-      .catch(() => {
-        if (!active) return
-        setSummary({
-          students: fallbackData.students.length,
-          teachers: fallbackData.teachers.length,
-          parents: fallbackData.parents.length,
-          notices: fallbackData.notices.length,
-        })
-        setNoticeRows(fallbackData.notices)
-      })
 
-    return () => {
-      active = false
-    }
+    const students = studentsRes.status === 'fulfilled' && Array.isArray(studentsRes.value) ? studentsRes.value : []
+    const teachers = teachersRes.status === 'fulfilled' && Array.isArray(teachersRes.value) ? teachersRes.value : []
+    const parents = parentsRes.status === 'fulfilled' && Array.isArray(parentsRes.value) ? parentsRes.value : []
+    const notices = noticesRes.status === 'fulfilled' && Array.isArray(noticesRes.value) ? noticesRes.value : []
+    const routine = routineRes.status === 'fulfilled' && Array.isArray(routineRes.value) ? routineRes.value : []
+    const attendance = attendanceRes.status === 'fulfilled' && Array.isArray(attendanceRes.value) ? attendanceRes.value : []
+
+    setSummary({
+      students: students.length,
+      teachers: teachers.length,
+      parents: parents.length,
+      notices: notices.length,
+    })
+    setNoticeRows(notices.slice(0, 4))
+    setRoutineRows(routine)
+    setAttendanceRows(attendance)
   }, [])
+
+  useEffect(() => {
+    loadDashboard()
+  }, [loadDashboard])
+
+  const averageAttendance = useMemo(() => {
+    if (attendanceRows.length === 0) return 0
+    const total = attendanceRows.reduce((sum, item) => sum + (Number(item.attendancePercent) || 0), 0)
+    return Math.round((total / attendanceRows.length) * 10) / 10
+  }, [attendanceRows])
 
   const quickLinks = useMemo(() => navSections.slice(1), [])
 
@@ -59,10 +65,7 @@ export function DashboardPage() {
   const handleAddNotice = async (payload) => {
     try {
       await postJson('/api/notices', payload)
-      const refreshed = await getJson(apiViews.notices.endpoint).catch(() => null)
-      const nextRows = Array.isArray(refreshed) && refreshed.length > 0 ? refreshed.slice(0, 4) : fallbackData.notices
-      setNoticeRows(nextRows)
-      setSummary((current) => ({ ...current, notices: nextRows.length }))
+      await loadDashboard()
       closeAddNotice()
     } catch (error) {
       window.alert(error.message || 'Unable to create notice.')
@@ -116,11 +119,17 @@ export function DashboardPage() {
             <span>Classes running now</span>
           </div>
           <div className="mini-list">
-            {schedule.map(([day, subject, time]) => (
-              <div className="mini-row" key={day}>
-                <strong>{day}</strong>
-                <span>{subject}</span>
-                <small>{time}</small>
+            {routineRows.length === 0 ? (
+              <div className="notice-item notice-empty">
+                <div>
+                  <strong>No routine scheduled yet</strong>
+                </div>
+              </div>
+            ) : routineRows.map((item) => (
+              <div className="mini-row" key={`${item.period}-${item.subject}`}>
+                <strong>{item.period}</strong>
+                <span>{item.subject}</span>
+                <small>{item.time}</small>
               </div>
             ))}
           </div>
@@ -145,18 +154,24 @@ export function DashboardPage() {
         <article className="panel">
           <div className="panel-head">
             <h3>Attendance Overview</h3>
-            <span>This week</span>
+            <span>Class summary</span>
           </div>
           <div className="chart-card">
             <div className="chart-ring">
-              <strong>95%</strong>
+              <strong>{averageAttendance}%</strong>
               <span>Present</span>
             </div>
             <div className="chart-bars">
-              {[64, 80, 72, 96, 70, 88, 92].map((value, index) => (
-                <div className="bar-wrap" key={`${value}-${index}`}>
-                  <div className="bar-fill" style={{ height: `${value}%` }} />
-                  <small>{['M', 'T', 'W', 'T', 'F', 'S', 'S'][index]}</small>
+              {attendanceRows.length === 0 ? (
+                <div className="notice-item notice-empty">
+                  <div>
+                    <strong>No attendance data yet</strong>
+                  </div>
+                </div>
+              ) : attendanceRows.map((item) => (
+                <div className="bar-wrap" key={item.className}>
+                  <div className="bar-fill" style={{ height: `${item.attendancePercent}%` }} />
+                  <small>{item.className}</small>
                 </div>
               ))}
             </div>
@@ -169,7 +184,13 @@ export function DashboardPage() {
             <span>Latest updates</span>
           </div>
           <div className="notice-list">
-            {noticeRows.map((item) => (
+            {noticeRows.length === 0 ? (
+              <div className="notice-item notice-empty">
+                <div>
+                  <strong>No notices yet</strong>
+                </div>
+              </div>
+            ) : noticeRows.map((item) => (
               <div className="notice-item" key={item.title}>
                 <div>
                   <strong>{item.title}</strong>
